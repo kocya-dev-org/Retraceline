@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,18 +9,22 @@ import { clearSessionTokens } from "@/sync/tokens";
 import { ProjectSection } from "./project-section";
 import { TokenSection } from "./token-section";
 
-async function deleteEverything() {
-  stopSync();
-  clearSessionTokens();
-  await deleteAllData(db);
-}
-
 export function SettingsPage() {
+  const [generation, setGeneration] = useState(0);
+
+  async function deleteEverything() {
+    stopSync();
+    // 確認中の PAT が後から保存されないよう、登録の画面を作り直して中止させる
+    setGeneration((value) => value + 1);
+    clearSessionTokens();
+    await deleteAllData(db);
+  }
+
   return (
     <div className="max-w-4xl space-y-6">
       <title>設定 | Retraceline</title>
       <h1 className="text-2xl font-semibold">設定</h1>
-      <TokenSection />
+      <TokenSection key={generation} />
       <ProjectSection />
       <Card aria-labelledby="delete-heading">
         <h2 id="delete-heading" className="text-lg font-semibold">

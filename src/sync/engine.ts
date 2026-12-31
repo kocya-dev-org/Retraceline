@@ -36,11 +36,13 @@ export function beginJob(
     const state = (await db.syncStates.get([repoId, kind])) ?? emptySyncState(repoId, kind);
     if (state.job) return state.job;
     const extending = state.coveredFrom === null || from < state.coveredFrom;
+    // 空のリポジトリを同期した後は mark がない。取得済みの範囲に抜けを作らないよう、その始まりから読む
+    const since = state.mark === null ? state.coveredFrom : before(state.mark, overlapSeconds);
     const job: SyncJob = {
       id: crypto.randomUUID(),
       phase: "recent",
       from,
-      lower: extending || state.mark === null ? from : before(state.mark, overlapSeconds),
+      lower: extending ? from : (since ?? from),
       newest: null,
       cursor: null,
     };
@@ -58,7 +60,8 @@ function wantedItems<T extends Item>(job: SyncJob, items: T[]): T[] {
 
 /** SY-D04 ページを保存した後の同期の状態 */
 function advance(state: SyncState, job: SyncJob, page: Page, wantedCount: number): SyncState {
-  const newest = job.newest ?? page.items[0]?.updatedAt ?? null;
+  // open の段階で現れた項目を基準にすると、それより前に作られた項目を取りこぼす
+  const newest = job.newest ?? (job.phase === "recent" ? (page.items[0]?.updatedAt ?? null) : null);
   const reachedEnd = !page.hasNextPage || wantedCount < page.items.length;
   if (!reachedEnd) return { ...state, job: { ...job, newest, cursor: page.endCursor } };
   // 初回だけ、取得範囲より古いオープン項目も読む。以後の変化は差分で拾える
@@ -77,8 +80,8 @@ function advance(state: SyncState, job: SyncJob, page: Page, wantedCount: number
 }
 
 /**
- * SY-T05 ページと進捗を 1 つのトランザクションで保存し、続きの同期を返す。完了したら null。
- * 読み込み中に削除や取り直しがあれば、何も書かずに null を返す
+ * SY-T05 ページと進捗を 1 つのトランザクションで保存し、続きの同期を返す。完了したら "completed"。
+ * 読み込み中に削除や取り直しがあれば、何も書かずに "discarded" を返す
  */
 export function savePage(
   db: RetracelineDb,
@@ -86,16 +89,16 @@ export function savePage(
   kind: Kind,
   jobId: string,
   page: Page,
-): Promise<SyncJob | null> {
+): Promise<SyncJob | "completed" | "discarded"> {
   const table = db.table<Item, string>(kind);
   return db.transaction("rw", table, db.syncStates, async () => {
     const state = await db.syncStates.get([repoId, kind]);
-    if (state?.job?.id !== jobId) return null;
+    if (state?.job?.id !== jobId) return "discarded";
     const wanted = wantedItems(state.job, page.items);
     await table.bulkPut(wanted);
     const next = advance(state, state.job, page, wanted.length);
     await db.syncStates.put(next);
-    return next.job;
+    return next.job ?? "completed";
   });
 }
 

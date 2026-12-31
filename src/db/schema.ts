@@ -120,6 +120,8 @@ export class RetracelineDb extends Dexie {
       syncStates: "[repoId+kind], repoId",
       tokens: "owner",
     });
+    // 名前は別のリポジトリに使い回されることがあるため、一意にしない
+    this.version(2).stores({ repos: "id" });
   }
 }
 

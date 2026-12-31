@@ -158,11 +158,12 @@ async function request<T>(
 
 const PAGE_INFO = "pageInfo { hasNextPage endCursor }";
 const ACTOR = "{ __typename login }";
+// 担当者は 10 人、ラベルは 100 個が GitHub の上限なので、続きを読む必要はない
 const COMMON_FIELDS = `
   id number title url state createdAt updatedAt closedAt
   author ${ACTOR}
   assignedActors(first: 10) { nodes { __typename ... on User { login } ... on Bot { login } } }
-  labels(first: 20) { nodes { name color } }`;
+  labels(first: 100) { nodes { name color } }`;
 const REVIEWS = `{ ${PAGE_INFO} nodes { id state submittedAt author ${ACTOR} } }`;
 const COMMITS = `{ ${PAGE_INFO}
   nodes { commit { oid authoredDate message author { name email user { login } } } } }`;

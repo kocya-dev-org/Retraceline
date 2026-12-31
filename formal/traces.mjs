@@ -7,7 +7,11 @@ rmSync(directory, { recursive: true, force: true });
 mkdirSync(directory, { recursive: true });
 
 // step は削除と取り直しを含むすべての遷移、syncStep は同期の完了まで進みやすい遷移
-for (const step of ["step", "syncStep"]) {
+for (const [model, step] of [
+  ["sync_mc", "step"],
+  ["sync_mc", "syncStep"],
+  ["sync_empty_mc", "syncStep"],
+]) {
   const { status } = spawnSync(
     "npx",
     [
@@ -21,8 +25,8 @@ for (const step of ["step", "syncStep"]) {
       "--max-steps=30",
       "--max-samples=100",
       "--n-traces=100",
-      `--out-itf=${directory}/${step}-{seq}.itf.json`,
-      "formal/sync_mc.qnt",
+      `--out-itf=${directory}/${model}-${step}-{seq}.itf.json`,
+      `formal/${model}.qnt`,
     ],
     { stdio: "inherit" },
   );

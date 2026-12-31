@@ -17,7 +17,11 @@ function quint(...args) {
 
 console.log(quint("test", "--backend=typescript", "--max-samples=1", "formal/sync_test.qnt"));
 
-for (const model of ["formal/sync_mc.qnt", "formal/sync_updates_mc.qnt"]) {
+for (const model of [
+  "formal/sync_mc.qnt",
+  "formal/sync_updates_mc.qnt",
+  "formal/sync_empty_mc.qnt",
+]) {
   const output = quint("verify", "--backend=tlc", "--search-observations", model);
   // 途中で打ち切られた検査を成功と見なさないよう、調べ残しがないことも確かめる
   const states = output.match(/([\d,]+) distinct states found, 0 states left on queue/);

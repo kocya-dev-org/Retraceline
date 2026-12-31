@@ -46,7 +46,7 @@ const toIssue = (item: FakeItem) => ({
 
 /**
  * GitHub GraphQL API の代わり。octo/app だけがあり、1 ページを pageSize 件で返す。
- * hold に関数を入れると、一覧の応答をその完了まで止める
+ * hold に関数を入れると、PAT の確認と一覧の応答をその完了まで止める
  */
 export class FakeGitHub {
   readonly repo: FakeRepo = { pullRequests: [], issues: [] };
@@ -68,6 +68,7 @@ export class FakeGitHub {
     }
     const { query, variables }: GraphQLRequest = request.postDataJSON();
     if (query.includes("viewer")) {
+      await this.hold?.();
       return route.fulfill({ headers, json: { data: { viewer: { login: "alice" } } } });
     }
     if (query.includes("repository(")) {
