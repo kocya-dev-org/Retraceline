@@ -23,6 +23,8 @@ export type Analysis<K extends Kind> = {
   /** 担当者で絞り込んだ、すべての期間の PR か Issue */
   items: ItemOf[K][];
   classifier: Classifier;
+  /** 絞り込んでいる担当者 */
+  assignee: string | undefined;
 };
 
 async function loadData<K extends Kind>(projectId: string | undefined, kind: K) {
@@ -73,6 +75,7 @@ export function useAnalysis<K extends Kind>(kind: K) {
       buckets: time.buckets,
       items: assignee ? items.filter((item) => assigneesOf(item).includes(assignee)) : items,
       classifier: createClassifier(rules),
+      assignee,
     };
   }, [selected, time, assignee]);
 

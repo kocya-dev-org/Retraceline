@@ -3,6 +3,7 @@ import type { Commit, PullRequest } from "@/db/schema";
 import { countByWorker, createClassifier, defaultAiRules, shareOf } from "./ai";
 import { assigneesOf } from "./assignees";
 import { groupByLeadTime, isDeploy, leadTimeHours } from "./pull-requests";
+import { summarizeReviews } from "./reviews";
 import { quantile } from "./stats";
 
 const alice = { login: "alice", isBot: false };
@@ -122,4 +123,51 @@ test("分位数は値の間を補う", () => {
   expect(quantile([4, 1, 3, 2], 0.5)).toBe(2.5);
   expect(quantile([1, 2, 3, 4, 5], 0.75)).toBe(4);
   expect(quantile([], 0.5)).toBeNull();
+});
+
+const span = { from: "2026-06-01T00:00:00Z", to: "2026-07-01T00:00:00Z" };
+const review = (login: string, state = "APPROVED", submittedAt: string | null = span.from) => ({
+  id: login,
+  state,
+  submittedAt,
+  author: { login, isBot: login === "coderabbitai" },
+});
+
+test("レビューは、レビュアーと担当者の組ごとに PR の件数で数える", () => {
+  const bob = { login: "bob", isBot: false };
+  const items = [
+    // 同じ人の 2 回のレビューは 1 件
+    pullRequest({ id: "1", reviews: [review("bob", "COMMENTED"), review("bob")] }),
+    // 作成者の返信と、担当者自身のレビューは除く。担当者が 2 人ならそれぞれに数える
+    pullRequest({
+      id: "2",
+      assignees: [bob, { login: "carol", isBot: false }],
+      reviews: [review("alice"), review("bob"), review("dave")],
+    }),
+    // 未提出、期間の外、bot は数えない
+    pullRequest({
+      id: "3",
+      reviews: [
+        review("bob", "PENDING", null),
+        review("bob", "APPROVED", span.to),
+        review("coderabbitai"),
+      ],
+    }),
+  ];
+  const summary = summarizeReviews(items, span, { classifier, includeBots: false });
+  const count = (reviewer: string, assignee: string) => summary.reviewed(reviewer, assignee).length;
+  expect(summary.reviewers.map(({ name, items: list }) => [name, list.length])).toEqual([
+    ["bob", 2],
+    ["dave", 1],
+  ]);
+  expect(count("bob", "alice")).toBe(1);
+  expect(count("bob", "bob")).toBe(0);
+  expect(count("bob", "carol")).toBe(1);
+  expect(count("dave", "bob")).toBe(1);
+  expect(summary.pullRequests).toHaveLength(2);
+
+  const all = summarizeReviews(items, span, { classifier, includeBots: true });
+  expect(all.reviewed("coderabbitai", "alice")).toHaveLength(1);
+  const onlyBob = { classifier, includeBots: false, assignee: "bob" };
+  expect(summarizeReviews(items, span, onlyBob).assignees.map(({ name }) => name)).toEqual(["bob"]);
 });

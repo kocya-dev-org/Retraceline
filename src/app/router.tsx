@@ -40,6 +40,7 @@ const components: Partial<Record<(typeof pages)[number]["path"], RouteComponent>
     () => import("@/features/four-keys/four-keys-page"),
     "FourKeysPage",
   ),
+  "/reviews": lazyRouteComponent(() => import("@/features/reviews/reviews-page"), "ReviewsPage"),
   "/settings": SettingsPage,
 };
 
