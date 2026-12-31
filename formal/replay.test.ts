@@ -68,7 +68,7 @@ function pageOf(gh: ModelState["gh"], job: SyncJob): Page {
   const cursor = job.cursor === null ? null : Number(job.cursor);
   const rest = [...gh]
     .map(([id, item]) => ({ ...item, id, key: item.at * 10 + id }))
-    .filter((item) => recent || item.open)
+    .filter((item) => item.ver > 0 && (recent || item.open))
     .toSorted((a, b) => (recent ? b.key - a.key : a.key - b.key))
     .filter((item) => cursor === null || (recent ? item.key < cursor : item.key > cursor));
   const [first] = rest;
@@ -131,7 +131,7 @@ async function replay(states: ModelState[], db: RetracelineDb) {
       running.page = pageOf(state.gh, running.job);
     } else if (action === "save" && running?.page) {
       const job = await savePage(db, REPO, KIND, running.job.id, running.page);
-      if (job) tabs.set(tab, { job, page: null });
+      if (typeof job === "object") tabs.set(tab, { job, page: null });
       else tabs.delete(tab);
     } else if (action === "stop") tabs.delete(tab);
     else if (action === "remove") await removeRepo(db, REPO);

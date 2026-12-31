@@ -1,4 +1,4 @@
-import type { Kind, Project, Repo, RetracelineDb } from "@/db/schema";
+import type { Kind, Project, Repo, RetracelineDb, SyncJob } from "@/db/schema";
 import { kinds } from "@/db/schema";
 import { startOfLocalDay } from "@/domain/timestamp";
 import { beginJob, savePage } from "./engine";
@@ -6,7 +6,7 @@ import { fetchPage } from "./github";
 import { findToken } from "./tokens";
 
 export type RepoProgress =
-  | { status: "waiting" | "done" | "stopped" | "busy" }
+  | { status: "waiting" | "done" | "stopped" | "busy" | "discarded" }
   | { status: "running"; kind: Kind; saved: number; waitUntil: Date | null }
   | { status: "error"; message: string };
 
@@ -15,6 +15,7 @@ type Options = {
   onProgress: (repoId: string, progress: RepoProgress) => void;
 };
 
+/** 最後まで取得できたら true。途中でリポジトリの削除や取り直しがあれば false */
 async function syncKind(
   db: RetracelineDb,
   repo: Repo,
@@ -22,17 +23,18 @@ async function syncKind(
   project: Project,
   token: string,
   { signal, onProgress }: Options,
-) {
+): Promise<boolean> {
   const from = startOfLocalDay(project.syncFrom);
   let saved = 0;
   let waitUntil: Date | null = null;
   const report = () => onProgress(repo.id, { status: "running", kind, saved, waitUntil });
   report();
   for (;;) {
-    let job = await beginJob(db, repo.id, kind, from);
+    let job: SyncJob | "completed" | "discarded" =
+      (await beginJob(db, repo.id, kind, from)) ?? "discarded";
     // 途中だった同期の再開では、今の開始日まで届かないことがある。その場合はもう一度行う
-    const resumedShort = job !== null && job.from > from;
-    while (job) {
+    const resumedShort = typeof job === "object" && job.from > from;
+    while (typeof job === "object") {
       const page = await fetchPage(repo.id, kind, job, {
         token,
         signal,
@@ -47,7 +49,8 @@ async function syncKind(
       waitUntil = null;
       report();
     }
-    if (!resumedShort) return;
+    if (job === "discarded") return false;
+    if (!resumedShort) return true;
   }
 }
 
@@ -71,7 +74,11 @@ async function syncRepo(db: RetracelineDb, repo: Repo, project: Project, options
           onProgress(repo.id, { status: "busy" });
           return;
         }
-        for (const kind of kinds) await syncKind(db, repo, kind, project, token, options);
+        for (const kind of kinds) {
+          if (await syncKind(db, repo, kind, project, token, options)) continue;
+          onProgress(repo.id, { status: "discarded" });
+          return;
+        }
         onProgress(repo.id, { status: "done" });
       },
     );

@@ -1,6 +1,6 @@
 /// 決まった手順の確認
 module sync_test {
-  import sync(MAX_CLOCK = 4, MAX_VER = 3, MAX_JOB = 9, TABS = Set(1, 2)) as S from "./sync"
+  import sync(MAX_CLOCK = 4, MAX_VER = 3, MAX_JOB = 9, TABS = Set(1, 2), FROMS = Set(1, 2), EMPTY = false) as S from "./sync"
 
   /// 読み込みと保存を 1 ページ分進める
   action turn(tab: int): bool = S::fetchWith(tab).then(S::saveWith(tab))

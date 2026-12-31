@@ -22,3 +22,16 @@ test("squash でまとめられた同じ共同作成者は 1 人になる", () =
 test("行の途中やメールアドレスのない記載は読み取らない", () => {
   expect(parseCoAuthors("see Co-authored-by: A <a@example.com>\nCo-authored-by: B")).toEqual([]);
 });
+
+test("名前のない行が、次の行を巻き込まない", () => {
+  expect(parseCoAuthors("Co-authored-by:\nCo-authored-by: A <a@example.com>")).toEqual([
+    { name: "A", email: "a@example.com" },
+  ]);
+  expect(parseCoAuthors("Co-authored-by: A\n<a@example.com>")).toEqual([]);
+});
+
+test("空白の長い不正な行でも、すぐに読み終える", () => {
+  const started = performance.now();
+  expect(parseCoAuthors(`Co-authored-by: ${" ".repeat(50_000)}x`)).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(500);
+});

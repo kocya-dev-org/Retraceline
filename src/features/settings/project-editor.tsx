@@ -59,7 +59,10 @@ export function ProjectEditor({ project }: { project: Project }) {
           title={`「${project.name}」を削除しますか?`}
           description="ほかのプロジェクトで使っていないリポジトリは、取得したデータも消えます。"
           confirmLabel="削除する"
-          onConfirm={() => void deleteProject(db, project)}
+          onConfirm={() => {
+            if (syncing) stopSync();
+            void deleteProject(db, project.id);
+          }}
         />
       </div>
 
@@ -106,7 +109,7 @@ export function ProjectEditor({ project }: { project: Project }) {
           disabled={syncing}
           onChange={(event) => {
             const syncFrom = event.currentTarget.value;
-            if (syncFrom) void db.projects.update(project.id, { syncFrom });
+            if (syncFrom && syncFrom <= today) void db.projects.update(project.id, { syncFrom });
           }}
         />
         {syncing ? (

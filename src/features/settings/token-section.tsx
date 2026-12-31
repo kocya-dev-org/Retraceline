@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,13 +23,18 @@ export function TokenSection() {
   const { error, pending, run } = useAction();
   const [today] = useState(() => toLocalDay(new Date()));
 
+  const registration = useRef<AbortController | null>(null);
+  useEffect(() => () => registration.current?.abort(), []);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const token = textOf(data, "token");
+    const { signal } = (registration.current = new AbortController());
     run(async () => {
-      await fetchViewer({ token });
+      await fetchViewer({ token, signal });
+      signal.throwIfAborted();
       await saveToken(db, {
         owner: textOf(data, "owner"),
         token,

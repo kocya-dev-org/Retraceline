@@ -18,6 +18,7 @@ async function addRepo(page: Page, name = "octo/app") {
 }
 
 const repoRow = (page: Page) => page.getByRole("listitem", { name: "octo/app" });
+const branch = (page: Page) => page.getByLabel("デプロイ対象のブランチ");
 const syncButton = (page: Page) => page.getByRole("button", { name: "同期する" });
 
 let github: FakeGitHub;
@@ -173,4 +174,85 @@ test("すべて削除すると、PAT と取得したデータが消える", asyn
     );
   });
   expect(remaining.every((count) => count === 0)).toBe(true);
+});
+
+test("同期中のプロジェクトを消すと同期も止まり、ほかのプロジェクトを同期できる", async ({
+  page,
+}) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await expect(repoRow(page)).toBeVisible();
+  github.hold = () => new Promise<void>(() => {});
+  await syncButton(page).click();
+  await expect.poll(() => github.listRequests.length).toBe(1);
+  await page.getByRole("button", { name: "プロジェクトを削除" }).click();
+  await page.getByRole("button", { name: "削除する" }).click();
+  await expect(repoRow(page)).toBeHidden();
+
+  github.hold = null;
+  await addProject(page);
+  await addRepo(page);
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("同期が完了しました");
+});
+
+test("同期中に別のタブでデータを消すと、完了と示さずに止まる", async ({ page, context }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await expect(repoRow(page)).toBeVisible();
+  const held = Promise.withResolvers<void>();
+  github.hold = () => held.promise;
+  await syncButton(page).click();
+  await expect.poll(() => github.listRequests.length).toBe(1);
+
+  const other = await context.newPage();
+  await other.goto("./#/settings");
+  await other.getByRole("button", { name: "取り直す" }).click();
+  await other.getByRole("button", { name: "データを消す" }).click();
+  await expect(repoRow(page)).not.toContainText("途中の同期があります");
+  await expect(repoRow(other)).not.toContainText("途中の同期があります");
+  held.resolve();
+  await expect(repoRow(page)).toContainText("同期中にデータが消されたため、止めました");
+});
+
+test("デプロイ対象のブランチは、別のタブの変更を上書きしない", async ({ page, context }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await branch(page).fill("develop");
+  await branch(page).blur();
+
+  const other = await context.newPage();
+  await other.goto("./#/settings");
+  await expect(branch(other)).toHaveValue("develop");
+  await branch(other).fill("release");
+  await branch(other).blur();
+
+  await expect(branch(page)).toHaveValue("release");
+  await branch(page).focus();
+  await branch(page).blur();
+  await page.reload();
+  await expect(branch(page)).toHaveValue("release");
+});
+
+test("PAT の確認中にすべて削除すると、その PAT は後から保存されない", async ({ page }) => {
+  const held = Promise.withResolvers<void>();
+  let checking = false;
+  github.hold = () => {
+    checking = true;
+    return held.promise;
+  };
+  await registerToken(page);
+  await expect.poll(() => checking).toBe(true);
+  await page.getByRole("button", { name: "すべて削除" }).click();
+  await page.getByRole("button", { name: "削除する" }).click();
+  await expect(page.getByRole("button", { name: "PAT を登録" })).toBeEnabled();
+  held.resolve();
+
+  await registerToken(page);
+  await expect(
+    page.getByRole("list", { name: "登録済みの PAT" }).getByRole("listitem"),
+  ).toHaveCount(1);
 });

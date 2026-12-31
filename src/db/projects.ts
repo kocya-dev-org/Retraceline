@@ -1,6 +1,6 @@
 import { oneYearBefore } from "@/domain/timestamp";
 import { removeRepo } from "@/sync/engine";
-import type { Project, Repo, RetracelineDb } from "./schema";
+import type { Repo, RetracelineDb } from "./schema";
 
 export async function createProject(db: RetracelineDb, name: string): Promise<void> {
   await db.projects.add({
@@ -12,9 +12,13 @@ export async function createProject(db: RetracelineDb, name: string): Promise<vo
   });
 }
 
-/** リポジトリをプロジェクトに加える。取得したデータは、ほかのプロジェクトと共有する */
+/**
+ * リポジトリをプロジェクトに加える。取得したデータは、ほかのプロジェクトと共有する。
+ * GitHub への確認を待つ間にプロジェクトが消えていたら、何も書かない
+ */
 export function addRepoToProject(db: RetracelineDb, projectId: string, repo: Repo) {
   return db.transaction("rw", db.projects, db.repos, async () => {
+    if (!(await db.projects.get(projectId))) return;
     await db.repos.put(repo);
     await db.projects
       .where({ id: projectId })
@@ -43,9 +47,12 @@ export function removeRepoFromProject(db: RetracelineDb, projectId: string, repo
   });
 }
 
-export function deleteProject(db: RetracelineDb, project: Project) {
+export function deleteProject(db: RetracelineDb, projectId: string) {
   return db.transaction("rw", db.tables, async () => {
-    await db.projects.delete(project.id);
+    // 画面の内容は古いことがあるため、ほかのタブで加えたリポジトリも含めて読み直す
+    const project = await db.projects.get(projectId);
+    if (!project) return;
+    await db.projects.delete(projectId);
     await removeUnusedRepos(db, project.repoIds);
   });
 }

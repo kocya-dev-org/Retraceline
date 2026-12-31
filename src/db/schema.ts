@@ -113,7 +113,7 @@ export class RetracelineDb extends Dexie {
     super(name);
     this.version(1).stores({
       projects: "id",
-      repos: "id, &[owner+name]",
+      repos: "id",
       issues: "id, repoId, [repoId+createdAt], [repoId+closedAt], [repoId+updatedAt]",
       pullRequests:
         "id, repoId, [repoId+createdAt], [repoId+mergedAt], [repoId+closedAt], [repoId+updatedAt]",

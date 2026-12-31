@@ -25,6 +25,8 @@ function progressText(progress: RepoProgress): string {
       return "同期が完了しました";
     case "stopped":
       return "同期を止めました。次は続きから再開します";
+    case "discarded":
+      return "同期中にデータが消されたため、止めました。もう一度同期してください";
     case "busy":
       return "別のタブで同期中です";
     default:
@@ -62,6 +64,7 @@ export function RepoRow({ repo, project, progress, syncing }: Props) {
     };
   }, [repo.id]);
   const name = `${repo.owner}/${repo.name}`;
+  const savedBranch = project.deployBranches[repo.id] ?? repo.defaultBranch;
 
   return (
     <li aria-label={name} className="space-y-3 p-3 text-sm">
@@ -114,10 +117,13 @@ export function RepoRow({ repo, project, progress, syncing }: Props) {
       <Field
         label="デプロイ対象のブランチ"
         className="max-w-xs"
-        defaultValue={project.deployBranches[repo.id] ?? repo.defaultBranch}
+        // ほかのタブで変わったら、その値を表示し直す
+        key={savedBranch}
+        defaultValue={savedBranch}
         onBlur={(event) => {
           const branch = event.currentTarget.value.trim() || repo.defaultBranch;
           event.currentTarget.value = branch;
+          if (branch === savedBranch) return;
           void db.projects.update(project.id, { [`deployBranches.${repo.id}`]: branch });
         }}
       />

@@ -6,14 +6,17 @@ module sync {
   const MAX_VER: int
   const MAX_JOB: int
   const TABS: Set[int]
+  /// 取得開始日の選択肢
+  const FROMS: Set[int]
+  /// 項目が 1 件もない状態から始めるか
+  const EMPTY: bool
 
   pure val ITEMS = Set(1, 2, 3)
   pure val NONE = 0
   pure val INF = 99
-  /// 取得開始日の選択肢。2 では項目 1 と 2 が範囲外になり、1 で全項目が範囲に入る
-  pure val FROMS = Set(1, 2)
 
-  /// at: 更新時刻(秒)。ver: 内容の版。同じ秒に 2 回更新されると at は同じで ver だけ変わる
+  /// at: 更新時刻(秒)。ver: 内容の版。同じ秒に 2 回更新されると at は同じで ver だけ変わる。
+  /// ver が 0 の項目は、まだ作られていない
   type Item = { at: int, ver: int, open: bool }
   /// phase: "recent" は新しい順、"open" は範囲外のオープン項目を古い順に読む
   type Job = { id: int, phase: str, from: int, lower: int, newest: int, cursor: int }
@@ -44,7 +47,7 @@ module sync {
     pure val recent = job.phase == "recent"
     pure val rest = ITEMS.filter(i => {
       pure val k = key(i, g.get(i).at)
-      if (recent) k < job.cursor else and { g.get(i).open, k > job.cursor }
+      and { g.get(i).ver > 0, if (recent) k < job.cursor else and { g.get(i).open, k > job.cursor } }
     })
     if (rest == Set()) noPage
     else {
@@ -65,7 +68,9 @@ module sync {
   /// SY-D04 ページを保存した後の同期の状態
   pure def advance(s: State, p: Page): State = {
     pure val job = s.job
-    pure val newest = if (job.newest == NONE and p.has) p.at else job.newest
+    // open の段階で現れた項目を基準にすると、それより前に作られた項目を取りこぼす
+    pure val first = job.phase == "recent" and job.newest == NONE and p.has
+    pure val newest = if (first) p.at else job.newest
     if (wanted(job, p) and p.more)
       { ...s, job: { ...job, newest: newest, cursor: key(p.id, p.at) } }
     else if (job.phase == "recent" and s.covered == INF)
@@ -76,7 +81,7 @@ module sync {
 
   action init = all {
     clock' = 3,
-    gh' = Map(
+    gh' = if (EMPTY) ITEMS.mapBy(_ => { at: 0, ver: 0, open: false }) else Map(
       1 -> { at: 1, ver: 1, open: true },
       2 -> { at: 1, ver: 1, open: false },
       3 -> { at: 2, ver: 1, open: false }
@@ -97,7 +102,7 @@ module sync {
     regressed' = regressed,
   }
 
-  /// SY-T02 GitHub で項目が更新される
+  /// SY-T02 GitHub で項目が作られるか、更新される
   action updateItem(id: int, open: bool): bool = all {
     gh.get(id).ver < MAX_VER,
     gh' = gh.set(id, { at: clock, ver: gh.get(id).ver + 1, open: open }),
@@ -116,11 +121,12 @@ module sync {
     lock == NONE,
     tabs.get(tab).phase == "idle",
     st.present,
+    from <= clock,
     val resumed = st.job.id != NONE
     val extending = from < st.covered
     val fresh = {
       id: jobs + 1, phase: "recent", from: from,
-      lower: if (extending) from else st.mark,
+      lower: if (extending) from else if (st.mark == NONE) st.covered else st.mark,
       newest: NONE, cursor: INF
     }
     val job = if (resumed) st.job else fresh
@@ -244,4 +250,7 @@ module sync {
 
   /// 確認用。期間を広げ、2 回目以降の同期まで終えた状態に着けるか
   observation extended = st.covered == 1 and st.job.id == NONE and st.mark > 2
+
+  /// 確認用。項目が 1 件もないまま同期を終えた状態に着けるか
+  observation emptySynced = st.covered != INF and st.job.id == NONE and st.mark == NONE
 }
