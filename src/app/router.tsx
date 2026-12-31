@@ -12,7 +12,6 @@ import { validateSearch } from "@/features/analysis/search";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { Layout } from "./layout";
 import { pages } from "./pages";
-import { PlaceholderPage } from "./placeholder-page";
 
 function NotFound() {
   return (
@@ -33,7 +32,8 @@ const rootRoute = createRootRoute({
 });
 
 // グラフの部品は大きいため、開いたときに読み込む
-const components: Partial<Record<(typeof pages)[number]["path"], RouteComponent>> = {
+const components: Record<(typeof pages)[number]["path"], RouteComponent> = {
+  "/": lazyRouteComponent(() => import("@/features/overview/overview-page"), "OverviewPage"),
   "/issues": lazyRouteComponent(() => import("@/features/issues/issues-page"), "IssuesPage"),
   "/pulls": lazyRouteComponent(() => import("@/features/pulls/pulls-page"), "PullsPage"),
   "/four-keys": lazyRouteComponent(
@@ -48,7 +48,7 @@ const pageRoutes = pages.map((page) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: page.path,
-    component: components[page.path] ?? (() => <PlaceholderPage page={page} />),
+    component: components[page.path],
   }),
 );
 

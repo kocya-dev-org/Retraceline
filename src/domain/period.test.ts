@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { groupByBucket, resolveDays, toBuckets } from "./period";
+import { groupByBucket, previousDays, resolveDays, toBuckets } from "./period";
 import { startOfLocalDay } from "./timestamp";
 
 test.each([
@@ -14,6 +14,17 @@ test("カスタム期間は、前後が逆でも扱える", () => {
   expect(resolveDays("custom", "2026-06-15", { from: "2026-02-01", to: "2026-01-01" })).toEqual({
     first: "2026-01-01",
     last: "2026-02-01",
+  });
+});
+
+test("前の期間は、選んだ期間の直前の同じ日数になる", () => {
+  expect(previousDays("2026-05-16", "2026-06-15")).toEqual({
+    first: "2026-04-15",
+    last: "2026-05-15",
+  });
+  expect(previousDays("2026-03-01", "2026-03-01")).toEqual({
+    first: "2026-02-28",
+    last: "2026-02-28",
   });
 });
 

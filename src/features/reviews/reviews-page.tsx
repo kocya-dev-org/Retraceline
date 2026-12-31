@@ -179,9 +179,9 @@ function ReviewerTable({
   );
 }
 
-function Reviews({ items, span, classifier, assignee }: Analysis<"pullRequests">) {
+function Reviews({ pullRequests, span, classifier, assignee }: Analysis<"pullRequests">) {
   const [includeBots, setIncludeBots] = useState(false);
-  const summary = summarizeReviews(items, span, { classifier, includeBots, assignee });
+  const summary = summarizeReviews(pullRequests, span, { classifier, includeBots, assignee });
   const [top] = summary.reviewers;
   const total = summary.pullRequests.length;
 
@@ -223,9 +223,11 @@ function Reviews({ items, span, classifier, assignee }: Analysis<"pullRequests">
   );
 }
 
+const kinds = ["pullRequests"] as const;
+
 export function ReviewsPage() {
   return (
-    <AnalysisPage title="レビュー" kind="pullRequests">
+    <AnalysisPage title="レビュー" kinds={kinds}>
       {(analysis) => <Reviews {...analysis} />}
     </AnalysisPage>
   );
