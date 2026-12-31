@@ -13,14 +13,18 @@ npm ci
 npm run dev
 ```
 
-| コマンド            | 内容                                                            |
-| ------------------- | --------------------------------------------------------------- |
-| `npm run format`    | oxfmt で整形する                                                |
-| `npm run lint`      | oxlint で検査する                                               |
-| `npm run typecheck` | 型を検査する                                                    |
-| `npm test`          | Vitest を実行する                                               |
-| `npm run build`     | `dist/` に公開用のファイルを作る                                |
-| `npm run e2e`       | ビルド結果を Playwright で検証する。先に `npm run build` が必要 |
+| コマンド                | 内容                                                            |
+| ----------------------- | --------------------------------------------------------------- |
+| `npm run format`        | oxfmt で整形する                                                |
+| `npm run lint`          | oxlint で検査する                                               |
+| `npm run typecheck`     | 型を検査する                                                    |
+| `npm test`              | Vitest を実行する                                               |
+| `npm run build`         | `dist/` に公開用のファイルを作る                                |
+| `npm run e2e`           | ビルド結果を Playwright で検証する。先に `npm run build` が必要 |
+| `npm run formal:model`  | 同期のモデルを Quint で検査する。Java 17 以上が必要             |
+| `npm run formal:replay` | モデルが作った手順を実装で再生する                              |
+
+同期の仕様は [spec/sync.md](spec/sync.md) にあります。
 
 E2E の初回は `npx playwright install chromium` でブラウザを入れます。手元の Chromium を使うときは `CHROMIUM_PATH` に実行ファイルのパスを指定します。
 

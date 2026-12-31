@@ -6,6 +6,7 @@ import {
   Link,
 } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { SettingsPage } from "@/features/settings/settings-page";
 import { Layout } from "./layout";
 import { pages } from "./pages";
 import { PlaceholderPage } from "./placeholder-page";
@@ -28,7 +29,7 @@ const pageRoutes = pages.map((page) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: page.path,
-    component: () => <PlaceholderPage page={page} />,
+    component: page.path === "/settings" ? SettingsPage : () => <PlaceholderPage page={page} />,
   }),
 );
 
