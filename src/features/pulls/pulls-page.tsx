@@ -41,7 +41,7 @@ const sizes = [
 
 const cell = "px-2 py-1.5";
 
-function AssigneeTable({ items: pullRequests, span, classifier }: Analysis<"pullRequests">) {
+function AssigneeTable({ pullRequests, span, classifier }: Analysis<"pullRequests">) {
   const rows = [...groupByAssignee(pullRequests)]
     .map(([name, items]) => {
       const merged = items.filter((item) => isWithin(mergedAt(item), span));
@@ -108,7 +108,7 @@ function AssigneeTable({ items: pullRequests, span, classifier }: Analysis<"pull
 }
 
 function Pulls(analysis: Analysis<"pullRequests">) {
-  const { items: pullRequests, span, buckets, classifier } = analysis;
+  const { pullRequests, span, buckets, classifier } = analysis;
   const [measure, setMeasure] = useState<Measure>("pullRequests");
   const merged = pullRequests.filter((item) => isWithin(item.mergedAt, span));
   const mergedGroups = groupByBucket(merged, mergedAt, buckets);
@@ -223,9 +223,11 @@ function Pulls(analysis: Analysis<"pullRequests">) {
   );
 }
 
+const kinds = ["pullRequests"] as const;
+
 export function PullsPage() {
   return (
-    <AnalysisPage title="PR" kind="pullRequests">
+    <AnalysisPage title="PR" kinds={kinds}>
       {(analysis) => <Pulls {...analysis} />}
     </AnalysisPage>
   );

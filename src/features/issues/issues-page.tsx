@@ -28,11 +28,11 @@ const heading = `${cell} font-medium`;
 const firstCell = "py-1.5 text-left font-normal";
 const firstHeading = "py-1.5 text-left font-medium";
 
-function LabelTable({ items, span }: Analysis<"issues">) {
+function LabelTable({ issues, span }: Analysis<"issues">) {
   const [selected, setSelected] = useState<string | null>(null);
-  const unlabeled = items.filter((issue) => issue.labels.length === 0);
+  const unlabeled = issues.filter((issue) => issue.labels.length === 0);
   const rows = [
-    ...summarizeLabels(items, span).map((summary) => ({
+    ...summarizeLabels(issues, span).map((summary) => ({
       ...summary,
       key: `label:${summary.name}`,
     })),
@@ -105,8 +105,8 @@ function LabelTable({ items, span }: Analysis<"issues">) {
   );
 }
 
-function AssigneeTable({ items, span }: Analysis<"issues">) {
-  const rows = [...groupByAssignee(items)]
+function AssigneeTable({ issues: all, span }: Analysis<"issues">) {
+  const rows = [...groupByAssignee(all)]
     .map(([name, issues]) => ({
       name,
       created: issues.filter((issue) => isWithin(issue.createdAt, span)).length,
@@ -156,15 +156,15 @@ function AssigneeTable({ items, span }: Analysis<"issues">) {
 }
 
 function Issues(analysis: Analysis<"issues">) {
-  const { items, span, buckets } = analysis;
-  const created = items.filter((issue) => isWithin(issue.createdAt, span));
-  const closed = items.filter((issue) => isWithin(issue.closedAt, span));
+  const { issues, span, buckets } = analysis;
+  const created = issues.filter((issue) => isWithin(issue.createdAt, span));
+  const closed = issues.filter((issue) => isWithin(issue.closedAt, span));
   const closedGroups = groupByBucket(closed, closedAt, buckets);
   const flows = [
     { label: "作成", groups: groupByBucket(created, createdAt, buckets) },
     { label: "クローズ", groups: closedGroups },
   ];
-  const openGroups = buckets.map(({ to }) => items.filter((issue) => isOpenBefore(issue, to)));
+  const openGroups = buckets.map(({ to }) => issues.filter((issue) => isOpenBefore(issue, to)));
   const unlabeled = created.filter((issue) => issue.labels.length === 0).length;
 
   return (
@@ -219,9 +219,11 @@ function Issues(analysis: Analysis<"issues">) {
   );
 }
 
+const kinds = ["issues"] as const;
+
 export function IssuesPage() {
   return (
-    <AnalysisPage title="Issue" kind="issues">
+    <AnalysisPage title="Issue" kinds={kinds}>
       {(analysis) => <Issues {...analysis} />}
     </AnalysisPage>
   );

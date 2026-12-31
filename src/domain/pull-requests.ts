@@ -1,4 +1,5 @@
 import type { Project, PullRequest } from "@/db/schema";
+import { quantile } from "./stats";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -15,6 +16,14 @@ export function leadTimeHours({ mergedAt, commits }: PullRequest): number | null
   const first = Math.min(...commits.map((commit) => Date.parse(commit.authoredAt)));
   // 手元の時計がずれたコミットで負にならないようにする
   return Math.max(Date.parse(mergedAt) - first, 0) / HOUR;
+}
+
+/** リードタイムの分位数(時間単位) */
+export function leadTimeQuantile(items: readonly PullRequest[], ratio: number): number | null {
+  return quantile(
+    items.map(leadTimeHours).filter((hours) => hours !== null),
+    ratio,
+  );
 }
 
 /** リードタイムの分布の区切り。upTo は時間単位で、その値を含まない */

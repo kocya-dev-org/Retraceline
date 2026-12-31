@@ -346,3 +346,35 @@ test("レビュー分析のマトリクスとレビュアー別の表が一致�
   await page.getByLabel("担当者", { exact: true }).selectOption("carol");
   await expect(stat(page, "レビューされた PR")).toHaveText("1");
 });
+
+test("概要の指標と、前の期間との差が各画面と一致する", async ({ page }) => {
+  await syncAll(page);
+  await open(page, "概要");
+  await expect(stat(page, "デプロイ回数")).toHaveText("3");
+  await page.getByLabel("期間").selectOption("直近1ヶ月");
+
+  const both = (label: string) =>
+    page.getByRole("term").filter({ hasText: label }).locator("xpath=following-sibling::dd");
+  // 前の期間は 2026-04-15 から 2026-05-15 まで
+  await expect(both("デプロイ回数")).toHaveText(["2", "前の期間 1(+1)"]);
+  await expect(both("リードタイム")).toHaveText(["2日", "前の期間 1時間(+47時間)"]);
+  await expect(both("マージした PR")).toHaveText(["2", "前の期間 2(±0)"]);
+  await expect(both("AI協業の割合")).toHaveText(["50%", "前の期間 0%(+50ポイント)"]);
+  await expect(both("レビューされた PR")).toHaveText(["2", "前の期間 1(+1)"]);
+  await expect(both("作成した Issue")).toHaveText(["2", "前の期間 1(+1)"]);
+  await expect(both("クローズした Issue")).toHaveText(["2", "前の期間 0(+2)"]);
+  await expect(both("オープンの Issue")).toHaveText(["2", "前の期間 1(+1)"]);
+  await expect(card(page, "デプロイ頻度")).toBeVisible();
+  await expect(card(page, "変更のリードタイム")).toBeVisible();
+});
+
+test("前の期間を取得していなければ、差の代わりに知らせ、その場で取得できる", async ({ page }) => {
+  await syncAll(page);
+  await page.goto("./#/?period=1y");
+  await expect(stat(page, "デプロイ回数")).toHaveText("4");
+  await expect(page.getByText("前の期間の一部をまだ取得していないため")).toBeVisible();
+  await expect(page.getByText("前の期間 0")).toHaveCount(0);
+  await page.getByRole("button", { name: "追加で取得" }).click();
+  await expect(page.getByText("前の期間 0(+4)")).toHaveCount(2);
+  await expect(page.getByText("前の期間の一部を")).toBeHidden();
+});

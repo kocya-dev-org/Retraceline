@@ -1,10 +1,12 @@
 import {
   addDays,
+  differenceInCalendarDays,
   eachDayOfInterval,
   eachMonthOfInterval,
   eachWeekOfInterval,
   format,
   parseISO,
+  subDays,
   subMonths,
 } from "date-fns";
 import type { Timestamp } from "@/db/schema";
@@ -41,6 +43,13 @@ export function resolveDays(
   const last = custom.to ?? today;
   const first = custom.from ?? last;
   return first <= last ? { first, last } : { first: last, last: first };
+}
+
+/** 直前の、同じ日数の期間 */
+export function previousDays(first: string, last: string): { first: string; last: string } {
+  const start = parseISO(first);
+  const days = differenceInCalendarDays(parseISO(last), start) + 1;
+  return { first: toLocalDay(subDays(start, days)), last: toLocalDay(subDays(start, 1)) };
 }
 
 const startOf = (day: Date) => toTimestamp(day);

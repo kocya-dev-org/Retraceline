@@ -7,6 +7,7 @@ import { db } from "@/db/schema";
 import { stopSync } from "@/sync/sync-store";
 import { clearSessionTokens } from "@/sync/tokens";
 import { AiRulesSection } from "./ai-rules-section";
+import { BackupSection } from "./backup-section";
 import { ProjectSection } from "./project-section";
 import { TokenSection } from "./token-section";
 
@@ -28,6 +29,7 @@ export function SettingsPage() {
       <TokenSection key={generation} />
       <ProjectSection />
       <AiRulesSection />
+      <BackupSection />
       <Card aria-labelledby="delete-heading">
         <h2 id="delete-heading" className="text-lg font-semibold">
           データの削除

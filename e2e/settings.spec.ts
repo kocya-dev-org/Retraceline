@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { addProject, addRepo, branch, registerToken, repoRow, syncButton } from "./actions";
 import { FakeGitHub } from "./fake-github";
@@ -266,4 +267,48 @@ test("AI 判定ルールを追加、削除し、既定に戻せる", async ({ pa
   await page.getByRole("button", { name: "既定に戻す" }).click();
   await expect(rules).toContainText("noreply@anthropic.com");
   await expect(rules).not.toContainText("Our-Agent[bot]");
+});
+
+test("設定を書き出し、データを消した後に読み込むと、元の設定に戻る", async ({ page }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await branch(page).fill("release");
+  await branch(page).blur();
+  await page.getByRole("button", { name: "noreply@anthropic.com を削除" }).click();
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "設定を書き出す" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("retraceline-settings-2026-06-15.json");
+  const file = await download.path();
+  expect(await readFile(file, "utf8")).not.toContain("good-token");
+
+  await page.getByRole("button", { name: "すべて削除" }).click();
+  await page.getByRole("button", { name: "削除する" }).click();
+  await expect(repoRow(page)).toBeHidden();
+
+  const input = page.getByLabel("読み込むファイル");
+  await input.setInputFiles({
+    name: "x.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(page.getByRole("alert")).toContainText("設定ファイルではありません");
+
+  await input.setInputFiles(file);
+  await expect(
+    page.getByText("プロジェクト 1 件、AI 判定ルール 9 件を読み込みます。"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "読み込む", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("設定を読み込みました");
+  await expect(branch(page)).toHaveValue("release");
+  await expect(page.getByRole("list", { name: "AI 判定ルール" })).not.toContainText(
+    "noreply@anthropic.com",
+  );
+
+  // PAT は登録し直す。読み込んだリポジトリをそのまま同期できる
+  await registerToken(page);
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 4 件");
 });

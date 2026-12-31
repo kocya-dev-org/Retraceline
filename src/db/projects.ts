@@ -31,7 +31,7 @@ export function addRepoToProject(db: RetracelineDb, projectId: string, repo: Rep
 }
 
 /** どのプロジェクトからも使われなくなったリポジトリは、データごと消す */
-async function removeUnusedRepos(db: RetracelineDb, repoIds: string[]) {
+export async function removeUnusedRepos(db: RetracelineDb, repoIds: string[]) {
   const projects = await db.projects.toArray();
   const used = new Set(projects.flatMap((project) => project.repoIds));
   for (const id of repoIds) if (!used.has(id)) await removeRepo(db, id);
