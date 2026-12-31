@@ -46,8 +46,61 @@ function pullRequest(number: number, closedAt: string, options: Options): FakeIt
 const merged = (number: number, mergedAt: string, options: Omit<Options, "mergedAt">) =>
   pullRequest(number, mergedAt, { ...options, mergedAt });
 
+type IssueOptions = { closedAt?: string; labels?: string[]; assignees?: string[] };
+
+function issue(
+  number: number,
+  createdAt: string,
+  { closedAt, labels = [], assignees = [] }: IssueOptions,
+  events: [type: string, createdAt: string, label?: string][],
+): FakeItem {
+  return {
+    number,
+    updatedAt: events.at(-1)?.[1] ?? createdAt,
+    open: !closedAt,
+    fields: {
+      createdAt,
+      closedAt: closedAt ?? null,
+      labels: { nodes: labels.map((name) => ({ name, color: "ededed" })) },
+      assignedActors: { nodes: assignees.map((login) => user(login)) },
+      timelineItems: connection(
+        events.map(([type, at, label]) => ({
+          __typename: `${type}Event`,
+          createdAt: at,
+          ...(label && { label: { name: label } }),
+        })),
+      ),
+    },
+  };
+}
+
+const issues = [
+  // 作成から 48 時間でクローズ
+  issue(
+    10,
+    "2026-06-09T03:00:00Z",
+    { closedAt: "2026-06-11T03:00:00Z", labels: ["bug"], assignees: ["alice"] },
+    [
+      ["Labeled", "2026-06-09T03:00:00Z", "bug"],
+      ["Closed", "2026-06-11T03:00:00Z"],
+    ],
+  ),
+  // 期間より前からオープン
+  issue(11, "2026-01-10T03:00:00Z", { labels: ["bug", "enhancement"], assignees: ["bob"] }, [
+    ["Labeled", "2026-01-10T03:00:00Z", "bug"],
+    ["Labeled", "2026-06-01T03:00:00Z", "enhancement"],
+  ]),
+  // 再オープンし、作成から 29 日でクローズ
+  issue(12, "2026-05-12T03:00:00Z", { closedAt: "2026-06-10T03:00:00Z" }, [
+    ["Closed", "2026-05-13T03:00:00Z"],
+    ["Reopened", "2026-05-27T03:00:00Z"],
+    ["Closed", "2026-06-10T03:00:00Z"],
+  ]),
+  issue(13, "2026-06-08T04:00:00Z", { assignees: ["alice", "bob"] }, []),
+];
+
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const stat = (page: Page, label: string) =>
+const stat = (page: Page, label: string | RegExp) =>
   page.getByRole("term").filter({ hasText: label }).locator("xpath=following-sibling::dd[1]");
 const row = (page: Page, table: string, name: string) =>
   page.getByRole("table", { name: table }).getByRole("row", { name });
@@ -97,6 +150,7 @@ test.beforeEach(async ({ page }) => {
       firstCommit: "2025-09-30T03:00:00Z",
     }),
   );
+  github.repo.issues.push(...issues);
   await github.install(page);
   await page.clock.setFixedTime("2026-06-15T03:00:00Z");
   await page.goto("./#/settings");
@@ -209,4 +263,39 @@ test("プロジェクトがなければ、設定画面へ案内する", async ({
   await expect(page.getByText("プロジェクトがありません")).toBeVisible();
   await page.getByRole("link", { name: "設定を開く" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "設定" })).toBeVisible();
+});
+
+test("Issue 分析の件数、残数の推移、ラベル別と担当者別の表が一致する", async ({ page }) => {
+  await syncAll(page);
+  await open(page, "Issue");
+  await expect(stat(page, "作成")).toHaveText("3");
+  await expect(stat(page, "クローズ")).toHaveText("2");
+  await expect(page.getByText("クローズまでの中央値は 15.5日")).toBeVisible();
+  await expect(stat(page, "オープン残数")).toHaveText("2");
+  await expect(stat(page, "ラベルなしの割合")).toHaveText("67%");
+
+  // 再オープンした Issue が、その間だけ残数に入る
+  const remaining = card(page, "オープン残数の推移");
+  await remaining.getByText("表で見る").click();
+  const count = (week: string) => row(page, "オープン残数の推移", week).getByRole("cell");
+  await expect(count("2026/5/11 からの週")).toHaveText("1");
+  await expect(count("2026/5/25 からの週")).toHaveText("2");
+  await remaining.getByRole("button", { name: "2026/5/25 からの週" }).click();
+  await expect(remaining.getByRole("link", { name: "app#12" })).toBeVisible();
+
+  await expect(row(page, "ラベル別", "bug").getByRole("cell")).toHaveText(["1", "1", "1"]);
+  await expect(row(page, "ラベル別", "enhancement").getByRole("cell")).toHaveText(["0", "1", "1"]);
+  await expect(row(page, "ラベル別", "ラベルなし").getByRole("cell")).toHaveText(["2", "1", "–"]);
+  await page.getByRole("button", { name: "ラベルなし" }).click();
+  await expect(page.getByRole("list", { name: "期間内に作成" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
+
+  const cells = (name: string) => row(page, "担当者別", name).getByRole("cell");
+  await expect(cells("alice")).toHaveText(["2", "1", "1", "2日"]);
+  await expect(cells("bob")).toHaveText(["1", "0", "2", "–"]);
+  await expect(cells("担当者なし")).toHaveText(["1", "1", "0", "29日"]);
+
+  await page.getByLabel("担当者", { exact: true }).selectOption("担当者なし");
+  await expect(stat(page, "作成")).toHaveText("1");
 });

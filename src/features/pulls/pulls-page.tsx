@@ -4,12 +4,12 @@ import { Card } from "@/components/ui/card";
 import type { PullRequest } from "@/db/schema";
 import { countByWorker, type Measure, measures, shareOf, type Worker, workers } from "@/domain/ai";
 import { groupByBucket, isWithin } from "@/domain/period";
-import { assigneesOf } from "@/domain/pull-requests";
+import { groupByAssignee } from "@/domain/assignees";
 import { quantile, sum } from "@/domain/stats";
 import { AnalysisPage } from "@/features/analysis/analysis-page";
 import { ChartCard } from "@/features/analysis/chart-card";
 import { Stat, Stats } from "@/features/analysis/stat";
-import type { Analysis } from "@/features/analysis/use-pull-requests";
+import type { Analysis } from "@/features/analysis/use-analysis";
 import { formatNumber, formatPercent } from "@/lib/format";
 
 const workerLabels: Record<Worker, string> = {
@@ -41,14 +41,8 @@ const sizes = [
 
 const cell = "px-2 py-1.5";
 
-function AssigneeTable({ pullRequests, span, classifier }: Analysis) {
-  const byAssignee = new Map<string, PullRequest[]>();
-  for (const item of pullRequests) {
-    for (const name of assigneesOf(item)) {
-      byAssignee.set(name, [...(byAssignee.get(name) ?? []), item]);
-    }
-  }
-  const rows = [...byAssignee]
+function AssigneeTable({ items: pullRequests, span, classifier }: Analysis<"pullRequests">) {
+  const rows = [...groupByAssignee(pullRequests)]
     .map(([name, items]) => {
       const merged = items.filter((item) => isWithin(mergedAt(item), span));
       return {
@@ -113,8 +107,8 @@ function AssigneeTable({ pullRequests, span, classifier }: Analysis) {
   );
 }
 
-function Pulls(analysis: Analysis) {
-  const { pullRequests, span, buckets, classifier } = analysis;
+function Pulls(analysis: Analysis<"pullRequests">) {
+  const { items: pullRequests, span, buckets, classifier } = analysis;
   const [measure, setMeasure] = useState<Measure>("pullRequests");
   const merged = pullRequests.filter((item) => isWithin(item.mergedAt, span));
   const mergedGroups = groupByBucket(merged, mergedAt, buckets);
@@ -230,5 +224,9 @@ function Pulls(analysis: Analysis) {
 }
 
 export function PullsPage() {
-  return <AnalysisPage title="PR">{(analysis) => <Pulls {...analysis} />}</AnalysisPage>;
+  return (
+    <AnalysisPage title="PR" kind="pullRequests">
+      {(analysis) => <Pulls {...analysis} />}
+    </AnalysisPage>
+  );
 }

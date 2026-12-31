@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Commit, PullRequest } from "@/db/schema";
 import { countByWorker, createClassifier, defaultAiRules, shareOf } from "./ai";
-import { assigneesOf, groupByLeadTime, isDeploy, leadTimeHours } from "./pull-requests";
+import { assigneesOf } from "./assignees";
+import { groupByLeadTime, isDeploy, leadTimeHours } from "./pull-requests";
 import { quantile } from "./stats";
 
 const alice = { login: "alice", isBot: false };

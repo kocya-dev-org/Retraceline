@@ -1,29 +1,31 @@
 import { useSearch } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
-import { db, type Kind, type Project, type PullRequest, type Repo } from "@/db/schema";
+import { db, type Issue, type Kind, type Project, type PullRequest, type Repo } from "@/db/schema";
 import { loadAiRules } from "@/db/settings";
 import { type Classifier, createClassifier } from "@/domain/ai";
 import { type Bucket, resolveDays, type Span, toBuckets, toSpan } from "@/domain/period";
-import { assigneesOf } from "@/domain/pull-requests";
+import { assigneesOf } from "@/domain/assignees";
 import { toLocalDay } from "@/domain/timestamp";
 import type { AnalysisSearch } from "./search";
 
 /** 選んだ期間に対して、まだ取得していない範囲があるリポジトリ */
 export type Gap = { repo: Repo; coveredFrom: string | null };
 
-export type Analysis = {
+type ItemOf = { pullRequests: PullRequest; issues: Issue };
+
+export type Analysis<K extends Kind> = {
   project: Project;
   repos: Repo[];
   first: string;
   span: Span;
   buckets: Bucket[];
-  /** 担当者で絞り込んだ、すべての期間の PR */
-  pullRequests: PullRequest[];
+  /** 担当者で絞り込んだ、すべての期間の PR か Issue */
+  items: ItemOf[K][];
   classifier: Classifier;
 };
 
-async function loadData(projectId: string | undefined, kind: Kind) {
+async function loadData<K extends Kind>(projectId: string | undefined, kind: K) {
   const projects = (await db.projects.toArray()).toSorted((a, b) => a.name.localeCompare(b.name));
   const project = projects.find(({ id }) => id === projectId) ?? projects[0];
   if (!project) return { projects, selected: null };
@@ -38,16 +40,20 @@ async function loadData(projectId: string | undefined, kind: Kind) {
         repo,
         coveredFrom: states[index]?.coveredFrom ?? null,
       })),
-      pullRequests: await db.pullRequests.where("repoId").anyOf(project.repoIds).toArray(),
+      items: await db
+        .table<ItemOf[K], string>(kind)
+        .where("repoId")
+        .anyOf(project.repoIds)
+        .toArray(),
       rules: await loadAiRules(db),
     },
   };
 }
 
-export function usePullRequests() {
+export function useAnalysis<K extends Kind>(kind: K) {
   const search: AnalysisSearch = useSearch({ from: "__root__" });
   const [today] = useState(() => toLocalDay(new Date()));
-  const data = useLiveQuery(() => loadData(search.project, "pullRequests"), [search.project]);
+  const data = useLiveQuery(() => loadData(search.project, kind), [search.project, kind]);
   const { period = "3m", interval = "week", from, to, assignee } = search;
 
   const time = useMemo(() => {
@@ -56,24 +62,22 @@ export function usePullRequests() {
   }, [period, interval, from, to, today]);
 
   const selected = data?.selected;
-  const analysis = useMemo<Analysis | null>(() => {
+  const analysis = useMemo<Analysis<K> | null>(() => {
     if (!selected) return null;
-    const { project, repos, pullRequests, rules } = selected;
+    const { project, repos, items, rules } = selected;
     return {
       project,
       repos,
       first: time.first,
       span: time.span,
       buckets: time.buckets,
-      pullRequests: assignee
-        ? pullRequests.filter((item) => assigneesOf(item).includes(assignee))
-        : pullRequests,
+      items: assignee ? items.filter((item) => assigneesOf(item).includes(assignee)) : items,
       classifier: createClassifier(rules),
     };
   }, [selected, time, assignee]);
 
   const assignees = useMemo(() => {
-    const names = new Set(selected?.pullRequests.flatMap(assigneesOf));
+    const names = new Set(selected?.items.flatMap(assigneesOf));
     if (assignee) names.add(assignee);
     return [...names].toSorted((a, b) => a.localeCompare(b));
   }, [selected, assignee]);

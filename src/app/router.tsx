@@ -34,6 +34,7 @@ const rootRoute = createRootRoute({
 
 // グラフの部品は大きいため、開いたときに読み込む
 const components: Partial<Record<(typeof pages)[number]["path"], RouteComponent>> = {
+  "/issues": lazyRouteComponent(() => import("@/features/issues/issues-page"), "IssuesPage"),
   "/pulls": lazyRouteComponent(() => import("@/features/pulls/pulls-page"), "PullsPage"),
   "/four-keys": lazyRouteComponent(
     () => import("@/features/four-keys/four-keys-page"),
