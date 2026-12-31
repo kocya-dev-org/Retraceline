@@ -13,6 +13,8 @@ type Options = {
   assignee?: string;
   coAuthor?: string;
   base?: string;
+  /** レビュアーと状態。提出は最初のコミットと同じ時刻とする */
+  reviews?: [login: string, state: string][];
   size?: [files: number, additions: number, deletions: number];
 };
 
@@ -39,6 +41,14 @@ function pullRequest(number: number, closedAt: string, options: Options): FakeIt
       additions: size[1],
       deletions: size[2],
       commits: connection([{ commit }]),
+      reviews: connection(
+        (options.reviews ?? []).map(([login, state], index) => ({
+          id: `R${number}-${index}`,
+          state,
+          submittedAt: options.firstCommit,
+          author: user(login, login === "coderabbitai" ? "Bot" : "User"),
+        })),
+      ),
     },
   };
 }
@@ -115,6 +125,12 @@ test.beforeEach(async ({ page }) => {
       firstCommit: "2026-06-09T03:00:00Z",
       coAuthor: "Claude <noreply@anthropic.com>",
       size: [4, 100, 20],
+      reviews: [
+        ["bob", "CHANGES_REQUESTED"],
+        ["bob", "APPROVED"],
+        ["alice", "COMMENTED"],
+        ["coderabbitai", "COMMENTED"],
+      ],
     }),
     // 担当者が作成者と違う。コミットから 72 時間
     merged(2, "2026-06-11T03:00:00Z", {
@@ -123,6 +139,7 @@ test.beforeEach(async ({ page }) => {
       author: "bob",
       assignee: "carol",
       size: [2, 40, 40],
+      reviews: [["alice", "APPROVED"]],
     }),
     // 自動化。コミットから 1 時間
     merged(3, "2026-05-12T04:00:00Z", {
@@ -137,6 +154,7 @@ test.beforeEach(async ({ page }) => {
       createdAt: "2026-05-12T03:00:00Z",
       firstCommit: "2026-05-12T03:00:00Z",
       base: "develop",
+      reviews: [["carol", "COMMENTED"]],
       size: [1, 10, 0],
     }),
     pullRequest(5, "2026-06-01T03:00:00Z", {
@@ -298,4 +316,33 @@ test("Issue 分析の件数、残数の推移、ラベル別と担当者別の�
 
   await page.getByLabel("担当者", { exact: true }).selectOption("担当者なし");
   await expect(stat(page, "作成")).toHaveText("1");
+});
+
+test("レビュー分析のマトリクスとレビュアー別の表が一致する", async ({ page }) => {
+  await syncAll(page);
+  await open(page, "レビュー");
+  await expect(stat(page, "レビューされた PR")).toHaveText("3");
+  await expect(stat(page, "レビュアーの人数")).toHaveText("3");
+  await expect(stat(page, "最も多いレビュアーの割合")).toHaveText("33%");
+
+  const table = "レビュアーと担当者";
+  const cells = (name: string) => row(page, table, name).getByRole("cell");
+  await expect(page.getByRole("table", { name: table }).getByRole("columnheader")).toHaveText([
+    "レビュアー \\ 担当者",
+    "alice",
+    "carol",
+  ]);
+  await expect(cells("bob")).toHaveText(["1", "0"]);
+  await expect(cells("alice から")).toHaveText(["–", "1"]);
+  await page.getByLabel("表示").selectOption("割合");
+  await expect(cells("bob")).toHaveText(["50%", "0"]);
+  await page.getByRole("button", { name: "bob から alice へのレビュー" }).click();
+  await expect(page.getByRole("link", { name: "app#1" })).toBeVisible();
+
+  await expect(row(page, "レビュアー別", "bob").getByRole("cell")).toHaveText(["1", "1", "1", "0"]);
+
+  await page.getByLabel("AI や bot のレビューも含める").check();
+  await expect(cells("coderabbitai")).toHaveText(["50%", "0"]);
+  await page.getByLabel("担当者", { exact: true }).selectOption("carol");
+  await expect(stat(page, "レビューされた PR")).toHaveText("1");
 });

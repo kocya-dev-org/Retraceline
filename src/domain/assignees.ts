@@ -1,6 +1,6 @@
 import type { Item } from "@/db/schema";
 
-const UNKNOWN = "(不明)";
+export const UNKNOWN = "(不明)";
 export const UNASSIGNED = "担当者なし";
 
 /** 担当者がいなければ、PR は作成者を担当者とみなし、Issue は「担当者なし」とする */

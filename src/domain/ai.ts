@@ -1,4 +1,4 @@
-import type { AiRule, Commit, PullRequest } from "@/db/schema";
+import type { Actor, AiRule, Commit, PullRequest } from "@/db/schema";
 import { sum } from "./stats";
 
 /** 既定のルール。設定画面で変えられる */
@@ -38,6 +38,7 @@ function accountsOf(email: string): string[] {
 const isBotEmail = (email: string) => email.toLowerCase().endsWith(`[bot]${NOREPLY}`);
 
 export type Classifier = {
+  account: (actor: Actor | null) => Worker;
   pullRequest: (pullRequest: PullRequest) => Worker;
   commit: (commit: Commit) => Worker;
 };
@@ -53,11 +54,15 @@ export function createClassifier(rules: readonly AiRule[]): Classifier {
     if (coAuthors.some((person) => isAi(null, person.email))) return "ai";
     return author.login?.endsWith("[bot]") || isBotEmail(author.email) ? "automation" : "human";
   };
+  const account = (actor: Actor | null): Worker => {
+    if (isAi(actor?.login)) return "ai";
+    return actor?.isBot ? "automation" : "human";
+  };
   return {
+    account,
     commit,
     pullRequest: ({ author, commits }) => {
-      if (isAi(author?.login) || commits.some((item) => commit(item) === "ai")) return "ai";
-      return author?.isBot ? "automation" : "human";
+      return commits.some((item) => commit(item) === "ai") ? "ai" : account(author);
     },
   };
 }
