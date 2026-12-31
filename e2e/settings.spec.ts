@@ -216,6 +216,16 @@ test("デプロイ対象のブランチは、別のタブの変更を上書き�
   await branch(page).blur();
   await page.reload();
   await expect(branch(page)).toHaveValue("release");
+
+  // 入力の途中で別のタブが変えても、入力は消えない
+  await branch(page).fill("feature");
+  await branch(other).fill("hotfix");
+  await branch(other).blur();
+  await other.reload();
+  await expect(branch(other)).toHaveValue("hotfix");
+  await expect(branch(page)).toHaveValue("feature");
+  await branch(page).blur();
+  await expect(branch(other)).toHaveValue("feature");
 });
 
 test("PAT の確認中にすべて削除すると、その PAT は後から保存されない", async ({ page }) => {
