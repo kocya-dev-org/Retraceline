@@ -13,7 +13,8 @@ CI の内容は `.github/workflows/ci.yml` が正。ここと食い違ってい�
 
 ```sh
 git fetch origin main
-gh api "repos/kocya-dev-org/Retraceline/pulls?state=all&head=kocya-dev-org:$(git branch --show-current)" \
+gh api -X GET repos/kocya-dev-org/Retraceline/pulls \
+  -f state=all -f head="kocya-dev-org:$(git branch --show-current)" \
   --jq '.[] | "#\(.number) \(.state) merged=\(.merged_at) \(.title)"'
 git log --oneline origin/main..HEAD
 ```
@@ -34,7 +35,8 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
-npm run e2e           # ビルド結果を検証するので、build の後
+npx playwright install chromium   # Chromium がないとき
+npm run e2e -- --forbid-only      # build の後。CI と同じく test.only を失敗にする
 ```
 
 `format:check`、`lint`、`typecheck`、`test` は互いに影響しないので、同時に実行してよい。
@@ -51,7 +53,7 @@ npm run formal:replay   # 約30秒
 
 ### E2E の注意
 
-- Playwright の版に合う Chromium を入れられない環境では、`CHROMIUM_PATH` に実行ファイルを指定する。Claude Code のクラウド環境では `CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e` とする。
+- Playwright の版に合う Chromium を入れられない環境では、`CHROMIUM_PATH` に実行ファイルを指定する。Claude Code のクラウド環境では `CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -- --forbid-only` とする。
 - ポート 4173 で別のサーバーが動いていると、手元ではそれを使う。別の作業フォルダのものが残っていないか確かめる。
 - 失敗したら、待ち時間を足して隠さず、原因を調べる。CI では1回だけ再試行するため、手元で不安定なテストは CI で見逃される。
 
