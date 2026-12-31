@@ -11,7 +11,9 @@ export function Layout() {
             <Link
               key={path}
               to={path}
-              activeOptions={{ exact: path === "/" }}
+              // 画面を移っても、選んだ条件を引き継ぐ
+              search
+              activeOptions={{ exact: path === "/", includeSearch: false }}
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
             >
               <Icon aria-hidden className="size-4" />
