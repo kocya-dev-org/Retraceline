@@ -1,11 +1,17 @@
 import type { Page, Route } from "@playwright/test";
 
-type FakeItem = { number: number; updatedAt: string; open: boolean };
+export type FakeItem = {
+  number: number;
+  updatedAt: string;
+  open: boolean;
+  /** 応答のうち、既定と変えたい項目 */
+  fields?: Record<string, unknown>;
+};
 type FakeRepo = { pullRequests: FakeItem[]; issues: FakeItem[] };
 type GraphQLRequest = { query: string; variables: Record<string, string | number | null> };
 
 const actor = { __typename: "User", login: "alice" };
-const connection = (nodes: unknown[]) => ({
+export const connection = (nodes: unknown[]) => ({
   pageInfo: { hasNextPage: false, endCursor: null },
   nodes,
 });
@@ -36,6 +42,7 @@ const toPullRequest = (item: FakeItem) => ({
   changedFiles: 1,
   reviews: connection([]),
   commits: connection([]),
+  ...item.fields,
 });
 
 const toIssue = (item: FakeItem) => ({

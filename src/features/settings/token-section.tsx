@@ -5,16 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/db/schema";
 import { toLocalDay } from "@/domain/timestamp";
+import { textOf } from "@/lib/form";
 import { fetchViewer } from "@/sync/github";
 import { listTokens, removeToken, saveToken } from "@/sync/tokens";
 import { useAction } from "./use-action";
 
 const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
-
-function textOf(data: FormData, name: string): string {
-  const value = data.get(name);
-  return typeof value === "string" ? value.trim() : "";
-}
 
 export function TokenSection() {
   // sessionStorage の変化は useLiveQuery に伝わらないため、保存と削除のたびに読み直す

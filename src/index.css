@@ -21,6 +21,11 @@
   --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
   --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
   --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
+  /* グラフの系列。色覚の違いがあっても隣り合う色を見分けられる順番 */
+  --chart-1: light-dark(#257de0, #338ced);
+  --chart-2: light-dark(#f47230, #e76624);
+  --chart-3: light-dark(#00b894, #00a888);
+  --chart-grid: light-dark(#e7e7e7, #303030);
   --ring: light-dark(oklch(0.55 0 0), oklch(0.7 0 0));
 }
 

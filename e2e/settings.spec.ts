@@ -1,25 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { addProject, addRepo, branch, registerToken, repoRow, syncButton } from "./actions";
 import { FakeGitHub } from "./fake-github";
-
-async function registerToken(page: Page, token = "good-token") {
-  await page.getByLabel("オーナー", { exact: true }).fill("Octo");
-  await page.getByRole("textbox", { name: "PAT", exact: true }).fill(token);
-  await page.getByRole("button", { name: "PAT を登録" }).click();
-}
-
-async function addProject(page: Page) {
-  await page.getByLabel("プロジェクト名").fill("アプリ");
-  await page.getByRole("button", { name: "追加", exact: true }).click();
-}
-
-async function addRepo(page: Page, name = "octo/app") {
-  await page.getByLabel("リポジトリを追加").fill(name);
-  await page.getByRole("button", { name: "リポジトリを追加" }).click();
-}
-
-const repoRow = (page: Page) => page.getByRole("listitem", { name: "octo/app" });
-const branch = (page: Page) => page.getByLabel("デプロイ対象のブランチ");
-const syncButton = (page: Page) => page.getByRole("button", { name: "同期する" });
 
 let github: FakeGitHub;
 
@@ -235,6 +216,16 @@ test("デプロイ対象のブランチは、別のタブの変更を上書き�
   await branch(page).blur();
   await page.reload();
   await expect(branch(page)).toHaveValue("release");
+
+  // 入力の途中で別のタブが変えても、入力は消えない
+  await branch(page).fill("feature");
+  await branch(other).fill("hotfix");
+  await branch(other).blur();
+  await other.reload();
+  await expect(branch(other)).toHaveValue("hotfix");
+  await expect(branch(page)).toHaveValue("feature");
+  await branch(page).blur();
+  await expect(branch(other)).toHaveValue("feature");
 });
 
 test("PAT の確認中にすべて削除すると、その PAT は後から保存されない", async ({ page }) => {
@@ -255,4 +246,24 @@ test("PAT の確認中にすべて削除すると、その PAT は後から保�
   await expect(
     page.getByRole("list", { name: "登録済みの PAT" }).getByRole("listitem"),
   ).toHaveCount(1);
+});
+
+test("AI 判定ルールを追加、削除し、既定に戻せる", async ({ page }) => {
+  const rules = page.getByRole("list", { name: "AI 判定ルール" });
+  await expect(rules).toContainText("noreply@anthropic.com");
+  await page.getByRole("button", { name: "noreply@anthropic.com を削除" }).click();
+  await expect(rules).not.toContainText("noreply@anthropic.com");
+
+  await page.getByLabel("ツール名").fill("社内 AI");
+  await page.getByLabel("ログイン名またはメール").fill("Our-Agent[bot]");
+  await page.getByRole("button", { name: "ルールを追加" }).click();
+  await expect(rules).toContainText("Our-Agent[bot]");
+  await page.getByLabel("ツール名").fill("重複");
+  await page.getByLabel("ログイン名またはメール").fill("our-agent");
+  await page.getByRole("button", { name: "ルールを追加" }).click();
+  await expect(page.getByRole("alert")).toContainText("our-agent は登録済みです");
+
+  await page.getByRole("button", { name: "既定に戻す" }).click();
+  await expect(rules).toContainText("noreply@anthropic.com");
+  await expect(rules).not.toContainText("Our-Agent[bot]");
 });

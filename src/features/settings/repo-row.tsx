@@ -1,4 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,25 @@ function progressText(progress: RepoProgress): string {
   }
 }
 
+type BranchFieldProps = { saved: string; fallback: string; onSave: (branch: string) => void };
+
+/** ほかのタブで変わった値を表示に反映する。入力中の内容は消さない */
+function BranchField({ saved, fallback, onSave }: BranchFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Field
+      label="デプロイ対象のブランチ"
+      className="max-w-xs"
+      value={draft ?? saved}
+      onChange={(event) => setDraft(event.currentTarget.value)}
+      onBlur={() => {
+        if (draft !== null) onSave(draft.trim() || fallback);
+        setDraft(null);
+      }}
+    />
+  );
+}
+
 type Props = {
   repo: Repo;
   project: Project;
@@ -64,7 +84,6 @@ export function RepoRow({ repo, project, progress, syncing }: Props) {
     };
   }, [repo.id]);
   const name = `${repo.owner}/${repo.name}`;
-  const savedBranch = project.deployBranches[repo.id] ?? repo.defaultBranch;
 
   return (
     <li aria-label={name} className="space-y-3 p-3 text-sm">
@@ -114,18 +133,12 @@ export function RepoRow({ repo, project, progress, syncing }: Props) {
           {progressText(progress)}
         </p>
       )}
-      <Field
-        label="デプロイ対象のブランチ"
-        className="max-w-xs"
-        // ほかのタブで変わったら、その値を表示し直す
-        key={savedBranch}
-        defaultValue={savedBranch}
-        onBlur={(event) => {
-          const branch = event.currentTarget.value.trim() || repo.defaultBranch;
-          event.currentTarget.value = branch;
-          if (branch === savedBranch) return;
-          void db.projects.update(project.id, { [`deployBranches.${repo.id}`]: branch });
-        }}
+      <BranchField
+        saved={project.deployBranches[repo.id] ?? repo.defaultBranch}
+        fallback={repo.defaultBranch}
+        onSave={(branch) =>
+          void db.projects.update(project.id, { [`deployBranches.${repo.id}`]: branch })
+        }
       />
     </li>
   );

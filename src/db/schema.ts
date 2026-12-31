@@ -101,6 +101,10 @@ export type SyncState = {
 
 export type Token = { owner: string; token: string; expiresOn: string | null };
 
+/** AI とみなすアカウント。value に @ があればメールアドレス、なければログイン名 */
+export type AiRule = { tool: string; value: string };
+export type Setting = { key: "aiRules"; value: AiRule[] };
+
 export class RetracelineDb extends Dexie {
   projects!: EntityTable<Project, "id">;
   repos!: EntityTable<Repo, "id">;
@@ -108,6 +112,7 @@ export class RetracelineDb extends Dexie {
   pullRequests!: EntityTable<PullRequest, "id">;
   syncStates!: Table<SyncState, [string, Kind]>;
   tokens!: EntityTable<Token, "owner">;
+  settings!: EntityTable<Setting, "key">;
 
   constructor(name = "retraceline") {
     super(name);
@@ -122,6 +127,7 @@ export class RetracelineDb extends Dexie {
     });
     // 名前は別のリポジトリに使い回されることがあるため、一意にしない
     this.version(2).stores({ repos: "id" });
+    this.version(3).stores({ settings: "key" });
   }
 }
 

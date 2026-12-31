@@ -4,8 +4,11 @@ import {
   createRoute,
   createRouter,
   Link,
+  lazyRouteComponent,
+  type RouteComponent,
 } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { validateSearch } from "@/features/analysis/search";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { Layout } from "./layout";
 import { pages } from "./pages";
@@ -23,13 +26,27 @@ function NotFound() {
   );
 }
 
-const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
+const rootRoute = createRootRoute({
+  component: Layout,
+  notFoundComponent: NotFound,
+  validateSearch,
+});
+
+// グラフの部品は大きいため、開いたときに読み込む
+const components: Partial<Record<(typeof pages)[number]["path"], RouteComponent>> = {
+  "/pulls": lazyRouteComponent(() => import("@/features/pulls/pulls-page"), "PullsPage"),
+  "/four-keys": lazyRouteComponent(
+    () => import("@/features/four-keys/four-keys-page"),
+    "FourKeysPage",
+  ),
+  "/settings": SettingsPage,
+};
 
 const pageRoutes = pages.map((page) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: page.path,
-    component: page.path === "/settings" ? SettingsPage : () => <PlaceholderPage page={page} />,
+    component: components[page.path] ?? (() => <PlaceholderPage page={page} />),
   }),
 );
 
