@@ -1,16 +1,16 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Button } from "@/components/ui/button";
-import { db, type PullRequest } from "@/db/schema";
-import { assigneesOf } from "@/domain/pull-requests";
+import { db, type Item } from "@/db/schema";
+import { assigneesOf } from "@/domain/assignees";
 
 type Props = {
   title: string;
-  details: { label: string; items: PullRequest[] }[];
+  details: { label: string; items: Item[] }[];
   onClose: () => void;
 };
 
-/** グラフで選んだ区間の、元になった PR */
-export function PullRequestList({ title, details, onClose }: Props) {
+/** グラフや表で選んだ区間の、元になった PR や Issue */
+export function ItemList({ title, details, onClose }: Props) {
   const names = useLiveQuery(
     async () => new Map((await db.repos.toArray()).map(({ id, name }) => [id, name])),
   );

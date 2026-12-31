@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { db, type Project, type Repo } from "@/db/schema";
 import { toLocalDay } from "@/domain/timestamp";
 import { startSync, useSyncStatus } from "@/sync/sync-store";
-import type { Gap } from "./use-pull-requests";
+import type { Gap } from "./use-analysis";
 
 type Props = { project: Project; repos: Repo[]; first: string; gaps: Gap[] };
 

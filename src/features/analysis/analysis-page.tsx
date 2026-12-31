@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import type { Kind } from "@/db/schema";
 import { CoverageNotice } from "./coverage-notice";
 import { FilterBar } from "./filter-bar";
-import { type Analysis, usePullRequests } from "./use-pull-requests";
+import { type Analysis, useAnalysis } from "./use-analysis";
 
-type Props = { title: string; children: (analysis: Analysis) => ReactNode };
+type Props<K extends Kind> = {
+  title: string;
+  kind: K;
+  children: (analysis: Analysis<K>) => ReactNode;
+};
 
 function Empty({ message }: { message: string }) {
   return (
@@ -20,9 +25,9 @@ function Empty({ message }: { message: string }) {
   );
 }
 
-/** PR を分析する画面の共通部分。条件、取得状況、データがないときの案内を出す */
-export function AnalysisPage({ title, children }: Props) {
-  const { loading, projects, analysis, assignees, gaps, filters } = usePullRequests();
+/** 分析画面の共通部分。条件、取得状況、データがないときの案内を出す */
+export function AnalysisPage<K extends Kind>({ title, kind, children }: Props<K>) {
+  const { loading, projects, analysis, assignees, gaps, filters } = useAnalysis(kind);
   return (
     <div className="max-w-6xl">
       <title>{`${title} | Retraceline`}</title>

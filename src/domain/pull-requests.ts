@@ -1,13 +1,6 @@
 import type { Project, PullRequest } from "@/db/schema";
 
 const HOUR = 60 * 60 * 1000;
-export const UNKNOWN = "(不明)";
-
-/** 担当者がいなければ、作成者を担当者とみなす */
-export function assigneesOf({ assignees, author }: PullRequest): string[] {
-  if (assignees.length > 0) return assignees.map(({ login }) => login);
-  return [author?.login ?? UNKNOWN];
-}
 
 export function isDeploy(pullRequest: PullRequest, project: Project): boolean {
   return (

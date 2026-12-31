@@ -10,13 +10,13 @@ import {
   YAxis,
 } from "recharts";
 import { Card } from "@/components/ui/card";
-import type { PullRequest } from "@/db/schema";
+import type { Item } from "@/db/schema";
 import { formatNumber } from "@/lib/format";
-import { PullRequestList } from "./pull-request-list";
+import { ItemList } from "./item-list";
 
 export type Series = { label: string; values: (number | null)[] };
 /** 選んだ区間の内訳として並べる一覧 */
-export type Detail = { label: string; groups: PullRequest[][] };
+export type Detail = { label: string; groups: Item[][] };
 
 type Props = {
   title: string;
@@ -140,7 +140,7 @@ export function ChartCard({
               tick={axis}
               tickLine={false}
               axisLine={false}
-              allowDecimals={kind === "line" || percent}
+              allowDecimals={format !== formatNumber}
               domain={percent ? [0, 1] : [0, "auto"]}
               tickFormatter={format}
             />
@@ -221,7 +221,7 @@ export function ChartCard({
         </div>
       </details>
       {index >= 0 && (
-        <PullRequestList
+        <ItemList
           title={points[index]?.title ?? ""}
           details={details.map(({ label, groups }) => ({ label, items: groups[index] ?? [] }))}
           onClose={() => setSelected(null)}

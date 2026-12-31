@@ -49,6 +49,7 @@ const toIssue = (item: FakeItem) => ({
   ...common("ISSUE", item),
   stateReason: null,
   timelineItems: connection([]),
+  ...item.fields,
 });
 
 /**
