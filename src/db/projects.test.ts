@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { addRepoToProject, createProject, deleteProject } from "./projects";
 import { type Repo, RetracelineDb } from "./schema";
@@ -34,4 +35,16 @@ test("同じ名前で作り直された別のリポジトリも登録できる",
   await addRepoToProject(db, projectId, repo);
   await addRepoToProject(db, projectId, { ...repo, id: "R_new" });
   expect((await db.projects.get(projectId))?.repoIds).toEqual(["R_1", "R_new"]);
+});
+
+test("公開済みの版で保存したリポジトリを、更新後も引き継ぐ", async () => {
+  const name = crypto.randomUUID();
+  const old = new Dexie(name);
+  old.version(1).stores({ repos: "id, &[owner+name]" });
+  await old.table("repos").add(repo);
+  old.close();
+  const upgraded = new RetracelineDb(name);
+  await upgraded.repos.add({ ...repo, id: "R_new" });
+  expect(await upgraded.repos.count()).toBe(2);
+  await upgraded.delete();
 });

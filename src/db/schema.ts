@@ -113,13 +113,15 @@ export class RetracelineDb extends Dexie {
     super(name);
     this.version(1).stores({
       projects: "id",
-      repos: "id",
+      repos: "id, &[owner+name]",
       issues: "id, repoId, [repoId+createdAt], [repoId+closedAt], [repoId+updatedAt]",
       pullRequests:
         "id, repoId, [repoId+createdAt], [repoId+mergedAt], [repoId+closedAt], [repoId+updatedAt]",
       syncStates: "[repoId+kind], repoId",
       tokens: "owner",
     });
+    // 名前は別のリポジトリに使い回されることがあるため、一意にしない
+    this.version(2).stores({ repos: "id" });
   }
 }
 
