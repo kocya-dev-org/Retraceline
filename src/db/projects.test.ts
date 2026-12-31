@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import Dexie from "dexie";
+import { Dexie } from "dexie";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { addRepoToProject, createProject, deleteProject } from "./projects";
 import { type Repo, RetracelineDb } from "./schema";
