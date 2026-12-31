@@ -1,0 +1,45 @@
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+} from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Layout } from "./layout";
+import { pages } from "./pages";
+import { PlaceholderPage } from "./placeholder-page";
+
+function NotFound() {
+  return (
+    <>
+      <title>ページが見つかりません | Retraceline</title>
+      <h1 className="mb-6 text-2xl font-semibold">ページが見つかりません</h1>
+      <Button asChild>
+        <Link to="/">概要に戻る</Link>
+      </Button>
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
+
+const pageRoutes = pages.map((page) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: page.path,
+    component: () => <PlaceholderPage page={page} />,
+  }),
+);
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren(pageRoutes),
+  // GitHub Pages は直接開いたパスを 404 にするため、# 以降で画面を切り替える
+  history: createHashHistory(),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
