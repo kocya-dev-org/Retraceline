@@ -1,0 +1,176 @@
+import { expect, type Page, test } from "@playwright/test";
+import { FakeGitHub } from "./fake-github";
+
+async function registerToken(page: Page, token = "good-token") {
+  await page.getByLabel("オーナー", { exact: true }).fill("Octo");
+  await page.getByRole("textbox", { name: "PAT", exact: true }).fill(token);
+  await page.getByRole("button", { name: "PAT を登録" }).click();
+}
+
+async function addProject(page: Page) {
+  await page.getByLabel("プロジェクト名").fill("アプリ");
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+}
+
+async function addRepo(page: Page, name = "octo/app") {
+  await page.getByLabel("リポジトリを追加").fill(name);
+  await page.getByRole("button", { name: "リポジトリを追加" }).click();
+}
+
+const repoRow = (page: Page) => page.getByRole("listitem", { name: "octo/app" });
+const syncButton = (page: Page) => page.getByRole("button", { name: "同期する" });
+
+let github: FakeGitHub;
+
+test.beforeEach(async ({ page }) => {
+  github = new FakeGitHub();
+  // 取得開始日の既定(1 年前)は 2025-06-15 になる
+  github.repo.pullRequests.push(
+    { number: 5, updatedAt: "2026-06-10T00:00:00Z", open: true },
+    { number: 4, updatedAt: "2026-05-10T00:00:00Z", open: false },
+    { number: 3, updatedAt: "2026-04-10T00:00:00Z", open: false },
+    { number: 2, updatedAt: "2024-04-10T00:00:00Z", open: false },
+    { number: 1, updatedAt: "2024-03-10T00:00:00Z", open: true },
+  );
+  github.repo.issues.push({ number: 6, updatedAt: "2026-06-01T00:00:00Z", open: true });
+  await github.install(page);
+  await page.clock.setFixedTime("2026-06-15T03:00:00Z");
+  await page.goto("./#/settings");
+});
+
+test("PAT とリポジトリを登録し、同期と差分の取得ができる", async ({ page }) => {
+  await registerToken(page);
+  await expect(page.getByRole("list", { name: "登録済みの PAT" })).toContainText("octo");
+  await addProject(page);
+  await addRepo(page);
+  await expect(repoRow(page)).toContainText("まだ取得し終えていません");
+  await expect(page.getByLabel("取得開始日")).toHaveValue("2025-06-15");
+
+  // 期間内の 3 件と、期間より古いオープンの 1 件
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("同期が完了しました");
+  await expect(repoRow(page)).toContainText("PR 4 件、Issue 1 件");
+  await expect(repoRow(page)).toContainText("2025-06-15 以降を取得済み");
+
+  github.repo.pullRequests.push({ number: 7, updatedAt: "2026-06-14T00:00:00Z", open: true });
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 5 件");
+
+  // 期間を広げると、足りなかった 1 件が加わる
+  await page.getByLabel("取得開始日").fill("2024-01-01");
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 6 件");
+  await expect(repoRow(page)).toContainText("2024-01-01 以降を取得済み");
+});
+
+test("途中で再読み込みしても、続きのページから再開する", async ({ page }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await expect(repoRow(page)).toBeVisible();
+
+  // 2 ページ目の応答が来ないまま、ページを離れる
+  github.hold = () =>
+    github.listRequests.length > 1 ? new Promise<void>(() => {}) : Promise.resolve();
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 2 件");
+  await expect.poll(() => github.listRequests.length).toBe(2);
+  const interrupted = github.listRequests.at(-1);
+
+  github.hold = null;
+  await page.reload();
+  await expect(repoRow(page)).toContainText("途中の同期があります");
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 4 件、Issue 1 件");
+  expect(interrupted?.after).not.toBeNull();
+  expect(github.listRequests[2]).toEqual(interrupted);
+});
+
+test("別のタブが同期している間は、同じリポジトリを同期しない", async ({ page, context }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await expect(repoRow(page)).toBeVisible();
+
+  const held = Promise.withResolvers<void>();
+  github.hold = () => held.promise;
+  await syncButton(page).click();
+  await expect.poll(() => github.listRequests.length).toBe(1);
+
+  const other = await context.newPage();
+  await other.goto("./#/settings");
+  await syncButton(other).click();
+  await expect(repoRow(other)).toContainText("別のタブで同期中です");
+  expect(github.listRequests).toHaveLength(1);
+
+  held.resolve();
+  await expect(repoRow(page)).toContainText("同期が完了しました");
+  await expect(repoRow(other)).toContainText("PR 4 件、Issue 1 件");
+});
+
+test("PAT やリポジトリの誤りを知らせる", async ({ page }) => {
+  await registerToken(page, "bad-token");
+  await expect(page.getByRole("alert")).toContainText("PAT が無効か、有効期限が切れています");
+  await expect(page.getByRole("list", { name: "登録済みの PAT" })).toBeHidden();
+
+  await addProject(page);
+  await addRepo(page);
+  await expect(page.getByRole("alert").last()).toContainText("先に octo の PAT を登録してください");
+
+  await registerToken(page);
+  await expect(page.getByRole("list", { name: "登録済みの PAT" })).toBeVisible();
+  await addRepo(page, "octo/none");
+  await expect(page.getByRole("alert")).toContainText("リポジトリが見つかりません");
+
+  // 登録した後に PAT が失効した場合は、同期のときに知らせる
+  await addRepo(page);
+  await expect(repoRow(page)).toBeVisible();
+  github.validToken = "renewed";
+  await syncButton(page).click();
+  await expect(repoRow(page).getByRole("alert")).toContainText("PAT が無効か");
+});
+
+test("このタブだけの PAT は、別のタブに現れず保存もされない", async ({ page, context }) => {
+  await page.getByLabel(/このタブだけで使う/).check();
+  await registerToken(page);
+  await expect(page.getByRole("list", { name: "登録済みの PAT" })).toContainText("このタブだけ");
+  const other = await context.newPage();
+  await other.goto("./#/settings");
+  await expect(other.getByRole("heading", { name: "PAT" })).toBeVisible();
+  await expect(other.getByRole("list", { name: "登録済みの PAT" })).toBeHidden();
+});
+
+test("すべて削除すると、PAT と取得したデータが消える", async ({ page }) => {
+  await registerToken(page);
+  await addProject(page);
+  await addRepo(page);
+  await syncButton(page).click();
+  await expect(repoRow(page)).toContainText("PR 4 件");
+
+  await page.getByRole("button", { name: "すべて削除" }).click();
+  await page.getByRole("button", { name: "削除する" }).click();
+  await expect(repoRow(page)).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "プロジェクトの追加" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "登録済みの PAT" })).toBeHidden();
+
+  const remaining = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("retraceline");
+      request.addEventListener("success", () => resolve(request.result));
+      request.addEventListener("error", () => reject(request.error));
+    });
+    const names = [...database.objectStoreNames];
+    const transaction = database.transaction(names);
+    return Promise.all(
+      names.map(
+        (name) =>
+          new Promise<number>((resolve) => {
+            const count = transaction.objectStore(name).count();
+            count.addEventListener("success", () => resolve(count.result));
+          }),
+      ),
+    );
+  });
+  expect(remaining.every((count) => count === 0)).toBe(true);
+});

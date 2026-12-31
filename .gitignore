@@ -4,3 +4,6 @@ test-results/
 playwright-report/
 *.local
 .DS_Store
+_apalache-out/
+formal/traces/
+*.itf.json
